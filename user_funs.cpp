@@ -601,6 +601,24 @@ matrix gf4T(matrix x, matrix ud1, matrix ud2)
 	return g;
 }
 
+matrix Hf4T(matrix x, matrix ud1, matrix ud2)
+{
+	//Hesjan jest macierza 2x2
+    matrix H(2,2);
+
+	//Druga pochodna po x1
+	H(0,0) = 5.0 * pow(x(0), 4) - 12.6 * pow(x(0), 2) + 4.0;
+
+	//Mieszane pochodne
+	H(0, 1) = 1.0;
+	H(1, 0) = 1.0;
+
+	//Druga pochodna po x2
+	H(1,1) = 2.0;
+
+	return H;
+
+}
 matrix ff4R(matrix x, matrix ud1, matrix ud2)
 {
 	matrix y;
