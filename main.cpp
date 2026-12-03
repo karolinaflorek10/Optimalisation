@@ -36,7 +36,7 @@ int main()
 {
 	try
 	{
-        lab4Generate();
+        //lab4Generate();
 		lab4();
 
 	}
@@ -941,72 +941,285 @@ void lab3()
 }
 
 void lab4()
-
 {
-	double epsilon, h;
-	int Nmax;
-	matrix x0;
-	solution opt;
-	if (0) // Funkcja testowa
-	{
-		epsilon = 1e-3;
-		h = 0.05;
-		cout << h << endl << endl;
-		Nmax = 5000;
-		x0 = 4 * rand_mat(2, 1) - 2;
-		cout << x0 << endl << endl;
-		opt = SD(ff4T, gf4T, x0, h, epsilon, Nmax);
-		cout << opt << endl << endl;
-		solution::clear_calls();
-		opt = CG(ff4T, gf4T, x0, h, epsilon, Nmax);
-		cout << opt << endl << endl;
-		solution::clear_calls();
-		opt = Newton(ff4T, gf4T, Hf4T, x0, h, epsilon, Nmax);
-		cout << opt << endl << endl;
-		solution::clear_calls();
-	}
-	if (0) // Regresja liniowa
-	{
-		epsilon = 1e-3, h = -0.1;
-		Nmax = 10000;
-		x0 = randn_mat(5, 1);
-		opt = SD(ff4R, gf4R, x0, h, epsilon, Nmax);
-		cout << opt << endl << endl;
-		solution::clear_calls();
-		opt = CG(ff4R, gf4R, x0, h, epsilon, Nmax);
-		cout << opt << endl << endl;
+	auto fmt_num = [](double val) -> string {
+		if (isnan(val))
+			return "Brak zbieznosci";
+		ostringstream oss;
+		oss << setprecision(12) << val;
+		string s = oss.str();
+		replace(s.begin(), s.end(), '.', ',');
+		return s;
+	};
 
-		matrix X(5, 100), Y(1, 100), h(1, 100);
-		ifstream Sin("XData.txt");
-		Sin >> X;
-		Sin.close();
-		Sin.open("YData.txt");
-		Sin >> Y;
-		Sin.close();
-		h = trans(opt.x) * X;
-		ofstream Sout("lab4Wyniki.csv");
-		matrix out = hcat(hcat(trans(get_row(X, 1)), trans(Y)), trans(h));
-		Sout << out << endl;
-		Sout.close();
-		double MAE = 0;
-		for (int i = 0; i < 100; ++i)
-			MAE = abs(m2d(h(0, i) - Y(0, i)));
-		cout << endl << MAE << endl << endl;
-	}
-	if (1) // Test funkcji celu
+	// 1. Test funkcji celu (pkt 3 konspektu)
 	{
-		matrix X(5, 100), Y(1, 100), J, dJ(5, 1), theta(5, 1, 0.1);
-		ifstream Sin("XData.txt");
-		Sin >> X;
-		Sin.close();
-		Sin.open("YData.txt");
-		Sin >> Y;
-		Sin.close();
+		matrix J, dJ(5, 1), theta(5, 1, 0.1);
 		J = ff4R(theta);
 		dJ = gf4R(theta);
-		cout << J << endl << endl;
-		cout << dJ << endl;
+		cout << "J(0.1) = " << J << endl;
+		cout << "dJ(0.1) =\n" << dJ << endl;
 	}
+
+	// 2. Funkcja testowa - Tabela 1 i Tabela 2
+	{
+		double epsilon = 1e-3;
+		int Nmax = 5000;
+		double kroki[3] = { 0.05, 0.25, -0.1 };
+		string nazwy_krokow[3] = { "0,05", "0,25", "zmiennokrokowa" };
+
+		ofstream plik_t1("tabela1.csv");
+		plik_t1 << "sep=;\n";
+		plik_t1 << ";;;;Metoda najszybszego spadku;;;;;;Metoda gradientow sprzezonych;;;;;;Metoda Newtona;;;;;;;\n";
+		plik_t1 << "Dlugosc kroku;Lp.;x1(0);x2(0);"
+		        << "x1*;x2*;y*;Liczba wywolan funkcji celu;Liczba wywolan gradientu;Minimum globalne [TAK/NIE];"
+		        << "x1*;x2*;y*;Liczba wywolan funkcji celu;Liczba wywolan gradientu;Minimum globalne [TAK/NIE];"
+		        << "x1*;x2*;y*;Liczba wywolan funkcji celu;Liczba wywolan gradientu;Liczba wywolan hesjanu;Minimum globalne [TAK/NIE]\n";
+
+		ofstream plik_t2("tabela2.csv");
+		plik_t2 << "sep=;\n";
+		plik_t2 << ";Metoda najszybszego spadku;;;;;;Metoda gradientow sprzezonych;;;;;;Metoda Newtona;;;;;;;\n";
+		plik_t2 << "Dlugosc kroku;"
+		        << "x1*;x2*;y*;Liczba wywolan funkcji celu;Liczba wywolan gradientu;Liczba minimow globalnych;"
+		        << "x1*;x2*;y*;Liczba wywolan funkcji celu;Liczba wywolan gradientu;Liczba minimow globalnych;"
+		        << "x1*;x2*;y*;Liczba wywolan funkcji celu;Liczba wywolan gradientu;Liczba wywolan hesjanu;Liczba minimow globalnych\n";
+
+		for (int k = 0; k < 3; ++k)
+		{
+			double h = kroki[k];
+
+			double s_sd_x1 = 0, s_sd_x2 = 0, s_sd_y = 0, s_sd_fc = 0, s_sd_gc = 0;
+			int glob_sd = 0;
+
+			double s_cg_x1 = 0, s_cg_x2 = 0, s_cg_y = 0, s_cg_fc = 0, s_cg_gc = 0;
+			int glob_cg = 0;
+
+			double s_nw_x1 = 0, s_nw_x2 = 0, s_nw_y = 0, s_nw_fc = 0, s_nw_gc = 0, s_nw_hc = 0;
+			int glob_nw = 0;
+
+			for (int i = 0; i < 100; ++i)
+			{
+				matrix x0 = 4 * rand_mat(2, 1) - 2;
+
+				// SD
+				solution::clear_calls();
+				solution opt_sd = SD(ff4T, gf4T, x0, h, epsilon, Nmax);
+				int fc_sd = solution::f_calls, gc_sd = solution::g_calls;
+				double y_sd = m2d(opt_sd.y);
+				bool g_sd = (opt_sd.flag == 1 && y_sd < 0.05);
+				if (g_sd) { glob_sd++; s_sd_x1 += opt_sd.x(0); s_sd_x2 += opt_sd.x(1); s_sd_y += y_sd; s_sd_fc += fc_sd; s_sd_gc += gc_sd; }
+
+				// CG
+				solution::clear_calls();
+				solution opt_cg = CG(ff4T, gf4T, x0, h, epsilon, Nmax);
+				int fc_cg = solution::f_calls, gc_cg = solution::g_calls;
+				double y_cg = m2d(opt_cg.y);
+				bool g_cg = (opt_cg.flag == 1 && y_cg < 0.05);
+				if (g_cg) { glob_cg++; s_cg_x1 += opt_cg.x(0); s_cg_x2 += opt_cg.x(1); s_cg_y += y_cg; s_cg_fc += fc_cg; s_cg_gc += gc_cg; }
+
+				// Newton
+				solution::clear_calls();
+				solution opt_nw = Newton(ff4T, gf4T, Hf4T, x0, h, epsilon, Nmax);
+				int fc_nw = solution::f_calls, gc_nw = solution::g_calls, hc_nw = solution::H_calls;
+				double y_nw = m2d(opt_nw.y);
+				bool g_nw = (opt_nw.flag == 1 && y_nw < 0.05);
+				if (g_nw) { glob_nw++; s_nw_x1 += opt_nw.x(0); s_nw_x2 += opt_nw.x(1); s_nw_y += y_nw; s_nw_fc += fc_nw; s_nw_gc += gc_nw; s_nw_hc += hc_nw; }
+
+				plik_t1 << (i == 0 ? nazwy_krokow[k] : "") << ";" << (i + 1) << ";"
+				        << fmt_num(x0(0)) << ";" << fmt_num(x0(1)) << ";"
+				        << fmt_num(opt_sd.x(0)) << ";" << fmt_num(opt_sd.x(1)) << ";" << fmt_num(y_sd) << ";" << fc_sd << ";" << gc_sd << ";" << (g_sd ? "TAK" : "NIE") << ";"
+				        << fmt_num(opt_cg.x(0)) << ";" << fmt_num(opt_cg.x(1)) << ";" << fmt_num(y_cg) << ";" << fc_cg << ";" << gc_cg << ";" << (g_cg ? "TAK" : "NIE") << ";"
+				        << fmt_num(opt_nw.x(0)) << ";" << fmt_num(opt_nw.x(1)) << ";" << fmt_num(y_nw) << ";" << fc_nw << ";" << gc_nw << ";" << hc_nw << ";" << (g_nw ? "TAK" : "NIE") << "\n";
+			}
+
+			plik_t2 << nazwy_krokow[k] << ";"
+			        << (glob_sd > 0 ? fmt_num(s_sd_x1 / glob_sd) : "-") << ";"
+			        << (glob_sd > 0 ? fmt_num(s_sd_x2 / glob_sd) : "-") << ";"
+			        << (glob_sd > 0 ? fmt_num(s_sd_y / glob_sd) : "-") << ";"
+			        << (glob_sd > 0 ? fmt_num(s_sd_fc / glob_sd) : "-") << ";"
+			        << (glob_sd > 0 ? fmt_num(s_sd_gc / glob_sd) : "-") << ";" << glob_sd << ";"
+			        << (glob_cg > 0 ? fmt_num(s_cg_x1 / glob_cg) : "-") << ";"
+			        << (glob_cg > 0 ? fmt_num(s_cg_x2 / glob_cg) : "-") << ";"
+			        << (glob_cg > 0 ? fmt_num(s_cg_y / glob_cg) : "-") << ";"
+			        << (glob_cg > 0 ? fmt_num(s_cg_fc / glob_cg) : "-") << ";"
+			        << (glob_cg > 0 ? fmt_num(s_cg_gc / glob_cg) : "-") << ";" << glob_cg << ";"
+			        << (glob_nw > 0 ? fmt_num(s_nw_x1 / glob_nw) : "-") << ";"
+			        << (glob_nw > 0 ? fmt_num(s_nw_x2 / glob_nw) : "-") << ";"
+			        << (glob_nw > 0 ? fmt_num(s_nw_y / glob_nw) : "-") << ";"
+			        << (glob_nw > 0 ? fmt_num(s_nw_fc / glob_nw) : "-") << ";"
+			        << (glob_nw > 0 ? fmt_num(s_nw_gc / glob_nw) : "-") << ";"
+			        << (glob_nw > 0 ? fmt_num(s_nw_hc / glob_nw) : "-") << ";" << glob_nw << "\n";
+		}
+		plik_t1.close();
+		plik_t2.close();
+		cout << "Zapisano tabela1.csv oraz tabela2.csv\n";
+
+		// Trajektorie dla jednego punktu startowego (do 6 wykresow)
+		matrix x0_w(2, new double[2] { 1.5, 1.5 });
+		vector<pair<double, double>> traj[3][3];
+		size_t max_it = 0;
+
+		for (int k = 0; k < 3; ++k)
+		{
+			double h = kroki[k];
+			for (int m = 0; m < 3; ++m)
+			{
+				solution::clear_calls();
+				solution X0(x0_w), X1, h_opt;
+				matrix d(2, 1), P(2, 2);
+				traj[m][k].push_back({ X0.x(0), X0.x(1) });
+				if (m == 1) d = -X0.grad(gf4T);
+
+				while (true)
+				{
+					if (m == 0) d = -X0.grad(gf4T);
+					else if (m == 2) d = -inv(X0.hess(Hf4T)) * X0.grad(gf4T);
+
+					if (h < 0)
+					{
+						P.set_col(X0.x, 0);
+						P.set_col(d, 1);
+						double* ab = expansion(ff4T, 0, 1, 1.2, Nmax, NAN, P);
+						h_opt = golden(ff4T, ab[0], ab[1], epsilon, Nmax, NAN, P);
+						delete[] ab;
+						X1.x = X0.x + h_opt.x * d;
+					}
+					else
+						X1.x = X0.x + h * d;
+
+					traj[m][k].push_back({ X1.x(0), X1.x(1) });
+
+					if (norm(X1.x - X0.x) < epsilon || solution::f_calls > Nmax || solution::g_calls > Nmax || solution::H_calls > Nmax)
+						break;
+
+					if (m == 1)
+					{
+						matrix g1 = X1.grad(gf4T);
+						double old_n = norm(X0.g);
+						if (old_n == 0.0) break;
+						d = -g1 + (pow(norm(g1), 2) / pow(old_n, 2)) * d;
+					}
+					X0 = X1;
+				}
+				if (traj[m][k].size() > max_it) max_it = traj[m][k].size();
+			}
+		}
+
+		ofstream plik_w("wykresy_trajektorie.csv");
+		plik_w << "sep=;\n";
+		plik_w << ";Metoda najszybszego spadku;;;;;;Metoda gradientow sprzezonych;;;;;;Metoda Newtona;;;;;;\n";
+		plik_w << "Nr iteracji;0,05;;0,25;;M. zk.;;0,05;;0,25;;M. zk.;;0,05;;0,25;;M. zk.;\n";
+		plik_w << ";x1*;x2*;x1*;x2*;x1*;x2*;x1*;x2*;x1*;x2*;x1*;x2*;x1*;x2*;x1*;x2*;x1*;x2*\n";
+
+		for (size_t r = 0; r < max_it; ++r)
+		{
+			plik_w << r;
+			for (int m = 0; m < 3; ++m)
+			{
+				for (int k = 0; k < 3; ++k)
+				{
+					if (r < traj[m][k].size())
+						plik_w << ";" << fmt_num(traj[m][k][r].first) << ";" << fmt_num(traj[m][k][r].second);
+					else
+						plik_w << ";;";
+				}
+			}
+			plik_w << "\n";
+		}
+		plik_w.close();
+		cout << "Zapisano wykresy_trajektorie.csv\n";
+	}
+
+	// 3. Regresja liniowa (problem rzeczywisty) - Tabela 3 i wykresy
+	{
+		double epsilon = 1e-2, h = -0.1;
+		int Nmax = 50000;
+
+		matrix X(5, 100), Y(1, 100);
+		ifstream Sin("XData.txt");
+		Sin >> X;
+		Sin.close();
+		Sin.open("YData.txt");
+		Sin >> Y;
+		Sin.close();
+
+		ofstream plik_t3("tabela3.csv");
+		plik_t3 << "sep=;\n";
+		plik_t3 << ";;;;;;Metoda najszybszego spadku;;;;;;;;;Metoda gradientow sprzezonych;;;;;;;;;\n";
+		plik_t3 << "Lp.;theta0(0);theta1(0);theta2(0);theta3(0);theta4(0);"
+		        << "theta0*;theta1*;theta2*;theta3*;theta4*;J*;MAE;Liczba wywolan funkcji celu;Liczba wywolan gradientu;"
+		        << "theta0*;theta1*;theta2*;theta3*;theta4*;J*;MAE;Liczba wywolan funkcji celu;Liczba wywolan gradientu\n";
+
+		matrix best_sd(5, 1), best_cg(5, 1);
+		double best_mae_sd = 1e15, best_mae_cg = 1e15;
+
+		for (int p = 0; p < 10; ++p)
+		{
+			matrix x0 = rand_mat(5, 1);
+
+			// SD
+			string sd_str = "";
+			try
+			{
+				solution::clear_calls();
+				solution opt_sd = SD(ff4R, gf4R, x0, h, epsilon, Nmax);
+				int fc_sd = solution::f_calls, gc_sd = solution::g_calls;
+				matrix h_sd = trans(opt_sd.x) * X;
+				double mae_sd = 0;
+				for (int i = 0; i < 100; ++i)
+					mae_sd += abs(m2d(h_sd(0, i) - Y(0, i)));
+				mae_sd /= 100.0;
+				if (mae_sd < best_mae_sd) { best_mae_sd = mae_sd; best_sd = opt_sd.x; }
+
+				sd_str = fmt_num(opt_sd.x(0)) + ";" + fmt_num(opt_sd.x(1)) + ";" + fmt_num(opt_sd.x(2)) + ";" + fmt_num(opt_sd.x(3)) + ";" + fmt_num(opt_sd.x(4)) + ";"
+				       + fmt_num(m2d(opt_sd.y)) + ";" + fmt_num(mae_sd) + ";" + to_string(fc_sd) + ";" + to_string(gc_sd);
+			}
+			catch (...)
+			{
+				sd_str = "Brak zbieznosci;Brak zbieznosci;Brak zbieznosci;Brak zbieznosci;Brak zbieznosci;Brak zbieznosci;Brak zbieznosci;" + to_string(solution::f_calls) + ";" + to_string(solution::g_calls);
+			}
+
+			// CG
+			string cg_str = "";
+			try
+			{
+				solution::clear_calls();
+				solution opt_cg = CG(ff4R, gf4R, x0, h, epsilon, Nmax);
+				int fc_cg = solution::f_calls, gc_cg = solution::g_calls;
+				matrix h_cg = trans(opt_cg.x) * X;
+				double mae_cg = 0;
+				for (int i = 0; i < 100; ++i)
+					mae_cg += abs(m2d(h_cg(0, i) - Y(0, i)));
+				mae_cg /= 100.0;
+				if (mae_cg < best_mae_cg) { best_mae_cg = mae_cg; best_cg = opt_cg.x; }
+
+				cg_str = fmt_num(opt_cg.x(0)) + ";" + fmt_num(opt_cg.x(1)) + ";" + fmt_num(opt_cg.x(2)) + ";" + fmt_num(opt_cg.x(3)) + ";" + fmt_num(opt_cg.x(4)) + ";"
+				       + fmt_num(m2d(opt_cg.y)) + ";" + fmt_num(mae_cg) + ";" + to_string(fc_cg) + ";" + to_string(gc_cg);
+			}
+			catch (...)
+			{
+				cg_str = "Brak zbieznosci;Brak zbieznosci;Brak zbieznosci;Brak zbieznosci;Brak zbieznosci;Brak zbieznosci;Brak zbieznosci;" + to_string(solution::f_calls) + ";" + to_string(solution::g_calls);
+			}
+
+			plik_t3 << (p + 1) << ";"
+			        << fmt_num(x0(0)) << ";" << fmt_num(x0(1)) << ";" << fmt_num(x0(2)) << ";" << fmt_num(x0(3)) << ";" << fmt_num(x0(4)) << ";"
+			        << sd_str << ";" << cg_str << "\n";
+		}
+		plik_t3.close();
+		cout << "Zapisano tabela3.csv\n";
+
+		matrix h_best_sd = trans(best_sd) * X;
+		matrix h_best_cg = trans(best_cg) * X;
+		ofstream Sout("lab4Wyniki.csv");
+		Sout << "sep=;\n";
+		Sout << "h [100m];v pomiar [m/s];Model h_theta(x) - SD;Model h_theta(x) - CG\n";
+		for (int i = 0; i < 100; ++i)
+			Sout << fmt_num(X(1, i)) << ";" << fmt_num(Y(0, i)) << ";"
+			     << fmt_num(h_best_sd(0, i)) << ";" << fmt_num(h_best_cg(0, i)) << "\n";
+		Sout.close();
+		cout << "Zapisano lab4Wyniki.csv\n";
+	}
+	solution::clear_calls();
 }
 
 void lab4Generate()
