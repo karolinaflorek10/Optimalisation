@@ -37,3 +37,7 @@ matrix Hf4T(matrix, matrix = NAN, matrix = NAN);
 matrix ff4R(matrix, matrix = NAN, matrix = NAN);
 matrix gf4R(matrix, matrix = NAN, matrix = NAN);
 matrix df4(double, matrix, matrix = NAN, matrix = NAN);
+
+//Laboratorium 5
+matrix ff5T(matrix, matrix = NAN, matrix = NAN);
+matrix ff5R(matrix, matrix = NAN, matrix = NAN);
