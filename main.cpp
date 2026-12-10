@@ -37,7 +37,7 @@ int main()
 	try
 	{
         //lab4Generate();
-		lab4();
+		lab5();
 
 	}
 	catch (string EX_INFO)
@@ -1276,7 +1276,133 @@ void lab4Generate()
 
 void lab5()
 {
+    matrix x0(2, 1);
+    double epsilon, w;
+    int Nmax;
+    solution opt;
 
+    if (1) // Funkcja testowa (Tabela 1 - wspólne x1(0), x2(0) raz na wiersz)
+    {
+        matrix ud(2, 1);
+        double a_tab[3] = { 1, 10, 100 };
+        epsilon = 1e-4;
+        Nmax = 5000;
+        int n = 101;
+        int i;
+
+        matrix Tab1(n, 19); // w, Lp., x1(0), x2(0) + 3 * (x1*, x2*, f1*, f2*, f_calls)
+
+        for (w = 0, i = 0; i < n; w += 1.0 / (n - 1), ++i)
+        {
+            x0 = 20 * rand_mat(2, 1) - 10;
+
+            Tab1(i, 0) = w;
+            Tab1(i, 1) = i + 1;
+            Tab1(i, 2) = x0(0); // wspólne x1(0)
+            Tab1(i, 3) = x0(1); // wspólne x2(0)
+
+            for (int ia = 0; ia < 3; ++ia)
+            {
+                double a = a_tab[ia];
+                int col_offset = 4 + ia * 5;
+
+                ud(0) = w;
+                ud(1) = a;
+
+                solution::clear_calls();
+                opt = Powell(ff5T, x0, epsilon, Nmax, ud);
+
+                Tab1(i, col_offset + 0) = opt.x(0);
+                Tab1(i, col_offset + 1) = opt.x(1);
+                Tab1(i, col_offset + 2) = opt.y(0);
+                Tab1(i, col_offset + 3) = opt.y(1);
+                Tab1(i, col_offset + 4) = solution::f_calls;
+
+                solution::clear_calls();
+            }
+        }
+
+        ofstream Sout1("tabela1.csv");
+        Sout1 << "w;Lp.;x1(0);x2(0);"
+              << "x1*;x2*;f1*;f2*;f_calls;"
+              << "x1*;x2*;f1*;f2*;f_calls;"
+              << "x1*;x2*;f1*;f2*;f_calls\n";
+        for (int r = 0; r < n; ++r)
+        {
+            for (int c = 0; c < 19; ++c)
+            {
+                if (c == 1 || c == 8 || c == 13 || c == 18)
+                    Sout1 << static_cast<int>(Tab1(r, c));
+                else
+                    Sout1 << to_csv_str(Tab1(r, c));
+
+                if (c < 18) Sout1 << ";";
+            }
+            Sout1 << "\n";
+        }
+        Sout1.close();
+    }
+
+    if (1) // Belka (Tabela 2)
+    {
+        epsilon = 1e-5;
+        Nmax = 10000;
+        int n = 101;
+        matrix XYOpt(n, 9); // w, l(0), d(0), l*, d*, masa*, ugiecie*, naprezenie*, f_calls
+        const double P = 2000.0;
+        const double pi = 3.14159265358979323846;
+        int i;
+
+        for (w = 0, i = 0; i < n; w += 1.0 / (n - 1), ++i)
+        {
+            x0(0) = 0.8 * m2d(rand_mat()) + 0.2;
+            x0(1) = 0.04 * m2d(rand_mat()) + 0.01;
+            cout << w << endl;
+
+            solution::clear_calls();
+            opt = Powell(ff5R, x0, epsilon, Nmax, w);
+
+            double l_opt = opt.x(0); // [m]
+            double d_opt = opt.x(1); // [m]
+            double sigma_MPa = ((32.0 * P * l_opt) / (pi * pow(d_opt, 3))) / 1e6; // [MPa]
+
+            XYOpt(i, 0) = w;
+            XYOpt(i, 1) = x0(0) * 1000.0;      // l(0) [mm]
+            XYOpt(i, 2) = x0(1) * 1000.0;      // d(0) [mm]
+            XYOpt(i, 3) = l_opt * 1000.0;      // l* [mm]
+            XYOpt(i, 4) = d_opt * 1000.0;      // d* [mm]
+            XYOpt(i, 5) = opt.y(0);            // masa* [kg]
+            XYOpt(i, 6) = opt.y(1) * 1000.0;   // ugiecie* [mm]
+            XYOpt(i, 7) = sigma_MPa;           // naprezenie* [MPa]
+            XYOpt(i, 8) = solution::f_calls;   // Liczba wywołań funkcji celu
+
+            solution::clear_calls();
+        }
+
+        ofstream Sout("BeamOut.csv");
+        Sout << "w;l(0) [mm];d(0) [mm];l* [mm];d* [mm];masa* [kg];ugiecie* [mm];naprezenie* [Mpa];Liczba wywolan funkcji celu\n";
+        for (int r = 0; r < n; ++r)
+        {
+            for (int c = 0; c < 9; ++c)
+            {
+                if (c == 8)
+                    Sout << static_cast<int>(XYOpt(r, c));
+                else
+                    Sout << to_csv_str(XYOpt(r, c));
+
+                if (c < 8) Sout << ";";
+            }
+            Sout << "\n";
+        }
+        Sout.close();
+    }
+    if (0) // Test
+    {
+        x0(0) = 0.5;
+        x0(1) = 0.025;
+        matrix T = ff5R(x0);
+        cout << T << endl;
+    }
 }
 
 void lab6()
