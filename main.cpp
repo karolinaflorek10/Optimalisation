@@ -1424,7 +1424,7 @@ void lab6()
         cout << opt << endl << endl;
         solution::clear_calls();
     }
-
+    solution opt_real;
     if (1) // Identyfikacja
     {
         Nmax = 5000;
@@ -1433,9 +1433,66 @@ void lab6()
         ub = matrix(2, 1, 3);
         sigma0 = matrix(2, 1, 1);
         opt = EA(ff6R, 2, lb, ub, 20, 40, matrix(2, 1, 1), epsilon, Nmax);
+        opt_real = opt;
         cout << opt << endl << endl;
+
+        ofstream f3("tabela3_lab6.csv");
+        f3 << "b1;b2;y;f_calls;flag\n";
+        f3 << opt.x(0, 0) << ";" << opt.x(1, 0) << ";"
+           << m2d(opt.y) << ";" << solution::f_calls << ";" << opt.flag << "\n";
+        f3.close();
+
         solution::clear_calls();
     }
+    ofstream f1("tabela1_lab6.csv");
+    f1 << "sigma0;run;x1;x2;y;f_calls;flag\n";
+
+    ofstream f2("tabela2_lab6.csv"); 
+    f2 << "sigma0;liczba_min_glob;sr_x1;sr_x2;sr_y;sr_f_calls\n";
+
+    double sigmas[] = { 0.01, 0.1, 1.0, 10.0, 100.0 };
+    for (double s0 : sigmas)
+    {
+        sigma0 = matrix(2, 1, s0);
+        int cnt = 0;
+        double sum_x1 = 0, sum_x2 = 0, sum_y = 0, sum_fc = 0;
+
+        for (int run = 1; run <= 100; ++run)
+        {
+            opt = EA(ff6T, 2, lb, ub, 20, 40, sigma0, epsilon, Nmax);
+            f1 << s0 << ";" << run << ";"
+            << opt.x(0, 0) << ";" << opt.x(1, 0) << ";"
+            << m2d(opt.y) << ";" << solution::f_calls << ";" << opt.flag << "\n";
+
+            if (opt.flag == 1) 
+            {
+                ++cnt;
+                sum_x1 += opt.x(0, 0);
+                sum_x2 += opt.x(1, 0);
+                sum_y += m2d(opt.y);
+                sum_fc += solution::f_calls;
+            }
+
+            solution::clear_calls();
+        }
+        if (cnt > 0)
+            f2 << s0 << ";" << cnt << ";" << (sum_x1 / cnt) << ";" << (sum_x2 / cnt) << ";" << (sum_y / cnt) << ";" << (sum_fc / cnt) << "\n";
+        else
+            f2 << s0 << ";0;BRAK;BRAK;BRAK;BRAK\n";
+    }
+    f1.close();
+    f2.close();
+
+    matrix b_opt(2, new double[2] { opt_real.x(0, 0), opt_real.x(1, 0) });
+    matrix Y0(4, new double[4] { 0, 0, 0, 0 });
+    matrix* Y_sym = solve_ode(df6, 0, 0.1, 100, Y0, NAN, b_opt);
+
+    ofstream fsim("symulacja_lab6.csv");
+    fsim << "t;x1_sym;x2_sym\n";
+    int n = get_len(Y_sym[0]);
+    for (int i = 0; i < n; ++i)
+        fsim << Y_sym[0](i) << ";" << Y_sym[1](i, 0) << ";" << Y_sym[1](i, 2) << "\n";
+    fsim.close();
 }
 
 void lab6Generate()
