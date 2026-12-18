@@ -21,6 +21,7 @@ void lab4();
 void lab4Generate();
 void lab5();
 void lab6();
+void lab6Generate();
 string to_csv_str(double val)
 {
 	if (isnan(val))
@@ -36,8 +37,8 @@ int main()
 {
 	try
 	{
-        //lab4Generate();
-		lab5();
+        lab6Generate();
+		lab6();
 
 	}
 	catch (string EX_INFO)
@@ -1407,5 +1408,67 @@ void lab5()
 
 void lab6()
 {
+    double epsilon;
+    int Nmax;
+    matrix lb, ub, sigma0;
+    solution opt;
+    if (1) // Funkcja testowa
+    {
+        epsilon = 1e-2;
+        Nmax = 10000;
+        lb = matrix(2, 1, -5);
+        ub = matrix(2, 1, 5);
+        sigma0 = matrix(2, 1, 100);
+        cout << sigma0 << endl << endl;
+        opt = EA(ff6T, 2, lb, ub, 20, 40, sigma0, epsilon, Nmax);
+        cout << opt << endl << endl;
+        solution::clear_calls();
+    }
 
+    if (1) // Identyfikacja
+    {
+        Nmax = 5000;
+        epsilon = 1e-4;
+        lb = matrix(2, 1, 0.1);
+        ub = matrix(2, 1, 3);
+        sigma0 = matrix(2, 1, 1);
+        opt = EA(ff6R, 2, lb, ub, 20, 40, matrix(2, 1, 1), epsilon, Nmax);
+        cout << opt << endl << endl;
+        solution::clear_calls();
+    }
+}
+
+void lab6Generate()
+{
+    char z;
+    cout << "Czy na pewno chcesz generowac nowe dane uczace [t/n]? Stare zostana nadpisane!" << endl;
+    cin >> z;
+    if (z != 't')
+    {
+        cout << "Nie generuje nowych danych." << endl;
+        return;
+    }
+    cout << "Generuje nowe dane." << endl;
+    matrix b = matrix(2, new double[2] {0.75, 1.25});
+    matrix Y0(4, new double[4] { 0, 0, 0, 0 });
+    matrix* Y = solve_ode(df6, 0, 0.1, 100, Y0, NAN, b);
+    int n = get_len(Y[0]);
+    ofstream Sout("lab6Dane.csv");
+    matrix X(n, 3);
+    X.set_col(Y[0], 0);
+    X.set_col(Y[1][0], 1);
+    X.set_col(Y[1][2], 2);
+    Sout << X;
+    Sout.close();
+    if (1)
+    {
+        X = matrix(n, 2);
+        X.set_col(Y[1][0], 0);
+        X.set_col(Y[1][2], 1);
+        Sout.open("polozenia.txt");
+        Sout << X;
+        Sout.close();
+    }
+    Y[0].~matrix();
+    Y[1].~matrix();
 }
